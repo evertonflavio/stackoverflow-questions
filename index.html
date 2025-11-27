@@ -1,0 +1,140 @@
+
+<!DOCTYPE html>
+<html>
+
+<head>
+    <style>
+        body {
+            font-family: sans-serif;
+        }
+
+        form {
+            text-align: center;
+        }
+
+        li.executed {
+            text-decoration: line-through;
+            color: gray;
+        }
+
+        input {
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #cccccc;
+        }
+        button {
+            background-color: #f8f9fa;
+            border: 1px solid #f8f9fa;
+            border-radius: 4px;
+            color: #3c4043;
+            font-family: arial,sans-serif;
+            font-size: 14px;
+            margin: 11px 4px;
+            padding: 0 16px;
+            line-height: 27px;
+            height: 36px;
+            min-width: 54px;
+            text-align: center;
+            cursor: pointer;
+            user-select: none;            
+        }
+
+        input[type=number] {
+            width: 40px;
+            text-align: center;
+            -moz-appearance: textfield;
+        }
+
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        a:link {
+            color: hotpink;
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+    <form id="searchForm" method="post">
+        <h1>Stack Overflow Questions</h1>
+        <span>Bring me</span>
+        <input type="number" id="size" placeholder="Size?" value="34">
+        <span>questions about</span>
+        <input type="text" id="input" placeholder="my tech subject here" autofocus>
+        <button id="search">Search</button>
+    </form>
+
+    <div id="content" style="display: none;">
+        <h3>Questions:</h3>
+        <span id="current"></span>
+        <ol id="items"></ol>
+        <iframe id="iframe" height="400" style="width:100%" src=""></iframe>
+    </div>
+
+    <script type="module">
+        let list = [];
+
+        const $ = (id) => document.getElementById(id);
+
+        const form = $("searchForm");
+        const content = $("content");
+        const input = $("input");
+        const size = $("size");
+
+        // min and max included 
+        const rand = (min, max) => Math.floor(Math.random() * (max - min + 1) + min);
+        const pause = time => new Promise(resolve => setTimeout(resolve, time));
+
+        const numberConverter = (value) => parseInt(value) > 0 ? parseInt(value) : 34;
+
+        const listSearchItems = async (value) => {
+            let itemsPerPage = numberConverter(size.value);
+
+            try {
+                const res = await fetch(`https://api.stackexchange.com/search/advanced?site=stackoverflow.com&pagesize=${itemsPerPage}&q=${value}`);
+                const json = await res.json();
+                return json.items.map(item => { return { title: item.title, link: item.link, executed: false, linkBing: `https://www.bing.com/search?q=${escape(item.title)}` } });
+            } catch (error) {
+                console.log(error)
+            }
+        }
+
+        const updateUi = (items) => {
+            const elements = items.map(item => `<li class=${item.executed ? 'executed' : ''}><a target='_blank' href=${item.link}>${item.title}</a> [<a href=${item.linkBing}>bing</a>]</li>`).join('');
+            $("items").innerHTML = elements;
+            const display = items.length > 0 ? 'block' : 'none';
+            content.style["display"] = display;
+        }
+
+        const performSearch = async (items) => {
+            const searchUrl = (item) => $("iframe").src = `https://www.bing.com/search?q=${escape(item.title)}&qs=LS&pq=${escape(item.title)}&sc=10-12&cvid=437AC2E80644445DA635B2559591F97F&FORM=QBRE&sp=1&ghc=1&lq=0`
+            for (let item of items) {
+                let duration = rand(5, 10) * 1000 + rand(1, 127);
+                $("current").innerHTML = `${item.title} - for ${duration}ms`;
+                item.executed = true;
+
+                searchUrl(item);
+
+                await pause(duration);
+                updateUi(items);
+            }
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            list = await listSearchItems(input.value);
+            updateUi(list);
+            performSearch(list);
+        });
+    </script>
+</body>
+
+</html>
